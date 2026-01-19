@@ -1,0 +1,497 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PropNetix Assistant</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; display: flex; flex-direction: column; align-items: center; padding-top: 50px; }
+    #chatbox { width: 350px; height: 400px; border: 1px solid #ccc; padding: 10px; overflow-y: auto; background: #fff; border-radius: 8px; margin-bottom: 10px; }
+    #input { width: 80%; padding: 8px; }
+    #send { width: 18%; padding: 8px; }
+    .user { color: blue; margin: 5px 0; text-align: right; }
+    .bot { color: green; margin: 5px 0; text-align: left; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h2>PropNetix Assistant</h2>
+  <div id="chatbox"></div>
+  <input id="input" type="text" placeholder="Ask about PropNetix..." />
+  <button id="send">Send</button>
+
+<script>
+  const chatbox = document.getElementById("chatbox");
+  const input = document.getElementById("input");
+  const send = document.getElementById("send");
+
+  // Format bold, italics, and line breaks
+  function formatMarkdown(text) {
+    return text
+      .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+      .replace(/\*(.*?)\*/g, '<i>$1</i>')
+      .replace(/\n/g, '<br>');
+  }
+
+  // Typing effect
+  function typeText(element, text, speed = 25, callback) {
+    let i = 0;
+    element.innerHTML = ""; 
+    const interval = setInterval(() => {
+      element.innerHTML += text.charAt(i);
+      i++;
+      chatbox.scrollTop = chatbox.scrollHeight;
+      if (i >= text.length) {
+        clearInterval(interval);
+        if (callback) callback();
+      }
+    }, speed);
+  }
+
+  send.onclick = async () => {
+  const message = input.value.trim();
+  if (!message) return;
+
+  chatbox.innerHTML += `<div class="user">You: ${message}</div>`;
+  input.value = "";
+
+  const botDiv = document.createElement("div");
+  botDiv.className = "bot";
+  chatbox.appendChild(botDiv);
+
+  const typingIndicator = document.createElement("span");
+  typingIndicator.textContent = "AI is typing";
+  botDiv.appendChild(typingIndicator);
+
+  let dots = 0;
+  const blinkInterval = setInterval(() => {
+    typingIndicator.textContent = ".".repeat(dots);
+    dots = (dots + 1) % 4;
+    chatbox.scrollTop = chatbox.scrollHeight;
+  }, 500);
+
+  try {
+    const res = await fetch("http://localhost:5000/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+
+    const data = await res.json();
+    const formattedReply = formatMarkdown(data.reply || "No reply");
+
+    clearInterval(blinkInterval);
+    botDiv.removeChild(typingIndicator);
+
+    // ❗ Render HTML instead of typing character by character
+    botDiv.innerHTML = formattedReply;
+    chatbox.scrollTop = chatbox.scrollHeight;
+  } catch (err) {
+    clearInterval(blinkInterval);
+    botDiv.removeChild(typingIndicator);
+    botDiv.innerHTML = "(error connecting)";
+  }
+};
+
+
+  input.addEventListener("keypress", function(e) {
+    if (e.key === "Enter") send.click();
+  });
+</script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NOVA Assistant</title>
+    <style>
+      /* Reset & base */
+      body,
+      html {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: #f0f2f5;
+        overflow-x: hidden;
+      }
+
+      /* Floating button */
+      #chatToggleBtn {
+        position: fixed;
+        bottom: 30px;
+        right: 30px;
+        width: 60px;
+        height: 60px;
+        background: #0078d7;
+        border-radius: 50%;
+        border: none;
+        cursor: pointer;
+        box-shadow: 0 4px 8px rgb(0 0 0 / 0.2);
+        color: white;
+        font-size: 30px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        transition: background-color 0.3s ease;
+        z-index: 1000;
+      }
+      #chatToggleBtn:hover {
+        background: #005a9e;
+      }
+
+      /* Chat container panel */
+      #chatContainer {
+        position: fixed;
+        bottom: 100px;
+        right: 30px;
+        width: 560px;
+        max-height: 500px;
+        background: white;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transform: translateX(400px);
+        transition: transform 0.3s ease;
+        z-index: 999;
+      }
+      #chatContainer.open {
+        transform: translateX(0);
+      }
+
+      /* Header */
+      #chatHeader {
+        background: #0078d7;
+        color: white;
+        padding: 16px;
+        font-weight: 600;
+        font-size: 1.25rem;
+        text-align: center;
+        user-select: none;
+      }
+
+      /* Chat messages */
+      #chatbox {
+        flex: 1;
+        padding: 16px;
+        overflow-y: auto;
+        background: #fafafa;
+        font-size: 0.95rem;
+      }
+
+      /* Message bubbles */
+      .message {
+        max-width: 75%;
+        margin-bottom: 12px;
+        padding: 10px 14px;
+        border-radius: 16px;
+        line-height: 1.4;
+        word-wrap: break-word;
+        white-space: pre-wrap;
+      }
+
+      .user {
+        background: #0078d7;
+        color: white;
+        margin-left: auto;
+        border-bottom-right-radius: 4px;
+      }
+
+      .bot {
+        background: #e1e1e1;
+        color: #333;
+        margin-right: auto;
+        border-bottom-left-radius: 4px;
+      }
+
+      /* Input area */
+      #chatInputArea {
+        display: flex;
+        padding: 12px 16px;
+        border-top: 1px solid #ddd;
+        background: white;
+      }
+
+      #input {
+        flex: 1;
+        padding: 10px 14px;
+        border: 1px solid #ccc;
+        border-radius: 20px;
+        font-size: 1rem;
+        outline: none;
+        transition: border-color 0.2s ease;
+      }
+      #input:focus {
+        border-color: #0078d7;
+      }
+
+      #send {
+        margin-left: 12px;
+        background: #0078d7;
+        border: none;
+        color: white;
+        padding: 0 20px;
+        border-radius: 20px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+        user-select: none;
+      }
+      #send:hover:not(:disabled) {
+        background: #005a9e;
+      }
+      #send:disabled {
+        background: #99c2f1;
+        cursor: not-allowed;
+      }
+
+      /* Typing indicator */
+      .typing-indicator {
+        font-style: italic;
+        color: #555;
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="chatToggleBtn" aria-label="Open chat" title="Open chat">
+      💬
+    </button>
+
+    <div
+      id="chatContainer"
+      role="region"
+      aria-live="polite"
+      aria-label="Chat window"
+      aria-hidden="true"
+      inert
+    >
+      <div id="chatHeader">Lexa AI</div>
+      <div
+        id="chatbox"
+        tabindex="0"
+        aria-live="polite"
+        aria-relevant="additions"
+      >
+        <div class="message bot">Hi I'm Lexa, how can I help?</div>
+      </div>
+      <div id="chatInputArea">
+        <input
+          id="input"
+          type="text"
+          placeholder="Ask Lexa..."
+          aria-label="Type your message"
+          autocomplete="off"
+        />
+        <button id="send" disabled>Send</button>
+        <button id="mic" title="Speak" aria-label="Voice input">🎤</button>
+        <button id="speakToggle" title="Toggle speech" aria-label="Speak/Stop">
+          ▶️
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const stopBtn = document.getElementById("stop");
+
+      // stopBtn.addEventListener("click", () => {
+      //   speechSynthesis.cancel(); // Stop ongoing speech immediately
+      // });
+      const chatToggleBtn = document.getElementById("chatToggleBtn");
+      const chatContainer = document.getElementById("chatContainer");
+      const chatbox = document.getElementById("chatbox");
+      const input = document.getElementById("input");
+      const send = document.getElementById("send");
+
+      // Toggle chat visibility & accessibility
+      chatToggleBtn.addEventListener("click", () => {
+        const isOpen = chatContainer.classList.toggle("open");
+
+        if (isOpen) {
+          chatContainer.removeAttribute("aria-hidden");
+          chatContainer.removeAttribute("inert");
+          input.focus();
+        } else {
+          input.blur();
+          chatContainer.setAttribute("aria-hidden", "true");
+          chatContainer.setAttribute("inert", "");
+        }
+      });
+
+      // Enable/disable send button based on input
+      input.addEventListener("input", () => {
+        send.disabled = input.value.trim() === "";
+      });
+
+      // Format bold, italics, and line breaks
+      function formatMarkdown(text) {
+        return text
+          .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
+          .replace(/\*(.*?)\*/g, "<i>$1</i>")
+          .replace(/\n/g, "<br>");
+      }
+
+      // Typing animation
+      function typeText(element, text, speed = 25, callback) {
+        let i = 0;
+        element.innerHTML = "";
+        const interval = setInterval(() => {
+          element.innerHTML += text.charAt(i);
+          i++;
+          chatbox.scrollTop = chatbox.scrollHeight;
+          if (i >= text.length) {
+            clearInterval(interval);
+            if (callback) callback();
+          }
+        }, speed);
+      }
+
+      async function sendMessage() {
+        const message = input.value.trim();
+        if (!message) return;
+
+        chatbox.innerHTML += `<div class="message user">You: ${message}</div>`;
+        input.value = "";
+        send.disabled = true;
+
+        const botDiv = document.createElement("div");
+        botDiv.className = "message bot";
+        chatbox.appendChild(botDiv);
+
+        const typingIndicator = document.createElement("span");
+        typingIndicator.textContent = "AI is typing";
+        botDiv.appendChild(typingIndicator);
+
+        let dots = 0;
+        const blinkInterval = setInterval(() => {
+          typingIndicator.textContent = "AI is typing" + ".".repeat(dots);
+          dots = (dots + 1) % 4;
+          chatbox.scrollTop = chatbox.scrollHeight;
+        }, 500);
+
+        try {
+          const res = await fetch("http://localhost:5000/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message }),
+          });
+
+          const data = await res.json();
+          const formattedReply = formatMarkdown(data.reply || "No reply");
+
+          clearInterval(blinkInterval);
+          botDiv.removeChild(typingIndicator);
+
+          // Show reply all at once (you can change to typeText if you want type animation)
+          botDiv.innerHTML = formattedReply;
+          chatbox.scrollTop = chatbox.scrollHeight;
+
+          // 🔊 Speak the bot's reply aloud
+          speak(data.reply);
+          lastSpokenText = data.reply;
+        } catch (err) {
+          clearInterval(blinkInterval);
+          botDiv.removeChild(typingIndicator);
+          botDiv.innerHTML = "(error connecting)";
+        }
+      }
+
+      send.addEventListener("click", sendMessage);
+      input.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") sendMessage();
+      });
+    </script>
+    <script>
+      const micBtn = document.getElementById("mic");
+      const speakToggle = document.getElementById("speakToggle");
+
+      const recognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition
+          ? new (window.SpeechRecognition || window.webkitSpeechRecognition)()
+          : null;
+
+      if (!recognition) {
+        micBtn.disabled = true;
+        micBtn.title = "Speech recognition not supported in this browser";
+      }
+
+      if (recognition) {
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+
+        micBtn.addEventListener("click", () => {
+          recognition.start();
+          micBtn.disabled = true;
+          micBtn.textContent = "🎙️...";
+        });
+
+        recognition.onresult = (event) => {
+          const transcript = event.results[0][0].transcript;
+          input.value = transcript;
+          send.disabled = false;
+          sendMessage(); // Direct call
+        };
+
+        recognition.onerror = (e) => {
+          alert("Voice input failed: " + e.error);
+        };
+
+        recognition.onend = () => {
+          micBtn.disabled = false;
+          micBtn.textContent = "🎤";
+        };
+      }
+
+      // ✅ TTS toggle logic
+      let lastSpokenText = "";
+      let isSpeaking = false;
+
+      function speak(text) {
+        if (!window.speechSynthesis) return;
+        
+
+        const voices = speechSynthesis.getVoices();
+
+        // Try to pick a high-quality female voice
+        const preferredVoices = [
+          "Google UK English Female"  
+          // "Google US English", // Also sounds nice
+          // "Microsoft Zira Desktop", // Windows
+          // "Samantha", // macOS
+        ];
+
+        let voice = voices.find((v) => preferredVoices.includes(v.name));
+        if (!voice && voices.length > 0) {
+          voice =
+            voices.find((v) => v.name.toLowerCase().includes("female")) ||
+            voices[0];
+        }
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.voice = voice;
+        utterance.lang = "en-US";
+        utterance.pitch = 1.2; // Slightly higher for sweet tone
+        utterance.rate = 1.2; // Read a bit faster
+        utterance.volume = 1;
+
+        utterance.onstart = () => {
+          isSpeaking = true;
+          speakToggle.textContent = "⏹️";
+        };
+
+        utterance.onend = () => {
+          isSpeaking = false;
+          speakToggle.textContent = "▶️";
+        };
+
+        speechSynthesis.speak(utterance);
+      }
+    </script>
+  </body>
+</html>
+
+<!-- Glory-lag, U6FQ2@br%w -->
